@@ -1,0 +1,32 @@
+# Web Framework & API
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.12
+
+# Configuration & Validation
+pydantic>=2.9.0
+pydantic-settings>=2.6.0
+python-dotenv>=1.0.1
+
+# Database & Auth (Supabase)
+supabase>=2.9.0
+
+# Multi-Agent Orchestration & LLM
+langgraph>=0.2.45
+langchain>=0.3.7
+langchain-core>=0.3.15
+langchain-google-genai>=2.0.4
+google-genai>=0.8.0
+
+# RAG & Vector Store
+chromadb>=0.5.18
+sentence-transformers>=3.3.0
+pypdf>=5.1.0
+beautifulsoup4>=4.12.3
+
+# Report Export (PDF)
+reportlab>=4.2.5
+
+# Testing
+pytest>=8.3.3
+httpx>=0.27.2
