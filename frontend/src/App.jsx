@@ -1,122 +1,177 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react';
+import { Layout } from './components/common/Layout';
+import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './hooks/useAuth';
+import { DashboardPage } from './pages/DashboardPage';
+import { IncidentsPage } from './pages/IncidentsPage';
+import { InvestigationPage } from './pages/InvestigationPage';
+import { LogExplorerPage } from './pages/LogExplorerPage';
+import { LoginPage } from './pages/LoginPage';
+import { ReportsPage } from './pages/ReportsPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { api } from './services/api';
 
-function App() {
-  const [count, setCount] = useState(0)
+const DEMO_PROJECTS = [
+  { id: 'demo-proj-1', name: 'Production SSH & Auth Audit', description: 'Demo workspace' },
+];
+
+const DEMO_INCIDENTS = [
+  {
+    id: 'demo-inc-1',
+    project_id: 'demo-proj-1',
+    title: 'Multiple Failed Logins Followed by Successful Login',
+    description: "User 'admin' experienced 5 failed login attempts followed by 1 successful login.",
+    severity: 'high',
+    confidence: 0.85,
+    status: 'open',
+    created_at: new Date().toISOString(),
+  },
+];
+
+function SentinelWorkspace() {
+  const { user, isDemo, logout } = useAuth();
+  const [activePage, setActivePage] = useState('dashboard');
+  const [projects, setProjects] = useState(() => (isDemo ? DEMO_PROJECTS : []));
+  const [activeProjectId, setActiveProjectId] = useState(() => (isDemo ? DEMO_PROJECTS[0].id : ''));
+  const [incidents, setIncidents] = useState(() => (isDemo ? DEMO_INCIDENTS : []));
+  const [selectedIncidentId, setSelectedIncidentId] = useState(() => (isDemo ? DEMO_INCIDENTS[0].id : ''));
+  const [activeInvestigationId, setActiveInvestigationId] = useState('');
+  const [activeReportId, setActiveReportId] = useState('');
+  const [uploadStats, setUploadStats] = useState(() =>
+    isDemo ? { totalEvents: 6, suspiciousEvents: 6 } : { totalEvents: 0, suspiciousEvents: 0 }
+  );
+
+  useEffect(() => {
+    if (isDemo) return;
+
+    api
+      .listProjects()
+      .then((data) => {
+        setProjects(data);
+        if (data.length > 0) {
+          setActiveProjectId((prev) => prev || data[0].id);
+        }
+      })
+      .catch(() => {});
+  }, [isDemo]);
+
+  useEffect(() => {
+    if (!activeProjectId || isDemo) return;
+    api
+      .listIncidents(activeProjectId)
+      .then((data) => {
+        setIncidents(data);
+        if (data.length > 0 && !selectedIncidentId) {
+          setSelectedIncidentId(data[0].id);
+        }
+      })
+      .catch(() => {});
+  }, [activeProjectId, isDemo, selectedIncidentId]);
+
+  const activeProject = projects.find((p) => p.id === activeProjectId) || null;
+
+  const handleCreateProject = async (name, description) => {
+    if (isDemo) {
+      const next = { id: `demo-proj-${Date.now()}`, name, description };
+      setProjects((prev) => [next, ...prev]);
+      setActiveProjectId(next.id);
+      return;
+    }
+    const created = await api.createProject(name, description);
+    setProjects((prev) => [created, ...prev]);
+    setActiveProjectId(created.id);
+  };
+
+  const handleUploadComplete = (res) => {
+    setUploadStats((prev) => ({
+      totalEvents: prev.totalEvents + (res.total_events || 0),
+      suspiciousEvents: prev.suspiciousEvents + (res.suspicious_events || 0),
+    }));
+    if (!isDemo && activeProjectId) {
+      api.listIncidents(activeProjectId).then(setIncidents).catch(() => {});
+    }
+  };
+
+  const handleStartInvestigationFromOtherPage = (incidentId) => {
+    setSelectedIncidentId(incidentId);
+    setActivePage('investigations');
+  };
+
+  const handleIncidentUpdated = (updated) => {
+    setIncidents((prev) => prev.map((inc) => (inc.id === updated.id ? { ...inc, ...updated } : inc)));
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    <Layout
+      activePage={activePage}
+      onNavigate={setActivePage}
+      projects={projects}
+      activeProjectId={activeProjectId}
+      onSelectProject={setActiveProjectId}
+      user={user}
+      onLogout={logout}
+    >
+      {activePage === 'dashboard' && (
+        <DashboardPage
+          activeProject={activeProject}
+          incidents={incidents}
+          uploadStats={uploadStats}
+          onNavigate={setActivePage}
+          onSelectIncident={setSelectedIncidentId}
+        />
+      )}
+      {activePage === 'logs' && (
+        <LogExplorerPage
+          activeProjectId={activeProjectId}
+          isDemo={isDemo}
+          onUploadComplete={handleUploadComplete}
+          onStartInvestigation={handleStartInvestigationFromOtherPage}
+        />
+      )}
+      {activePage === 'investigations' && (
+        <InvestigationPage
+          activeProjectId={activeProjectId}
+          incidents={incidents}
+          selectedIncidentId={selectedIncidentId}
+          activeInvestigationId={activeInvestigationId}
+          isDemo={isDemo}
+          onInvestigationStarted={setActiveInvestigationId}
+          onViewReport={(reportId) => {
+            setActiveReportId(reportId);
+            setActivePage('reports');
+          }}
+        />
+      )}
+      {activePage === 'incidents' && (
+        <IncidentsPage
+          incidents={incidents}
+          selectedIncidentId={selectedIncidentId}
+          isDemo={isDemo}
+          onSelectIncident={setSelectedIncidentId}
+          onIncidentUpdated={handleIncidentUpdated}
+          onInvestigate={handleStartInvestigationFromOtherPage}
+        />
+      )}
+      {activePage === 'reports' && <ReportsPage activeReportId={activeReportId} isDemo={isDemo} />}
+      {activePage === 'settings' && (
+        <SettingsPage isDemo={isDemo} onCreateProject={handleCreateProject} />
+      )}
+    </Layout>
+  );
 }
 
-export default App
+function AppRouter() {
+  const { user } = useAuth();
+  if (!user) {
+    return <LoginPage />;
+  }
+  return <SentinelWorkspace key={user.id} />;
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppRouter />
+    </AuthProvider>
+  );
+}
