@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     app_name: str = "SentinelAI"
     app_env: str = "development"
     debug: bool = True
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     # Supabase
     supabase_url: str = ""
